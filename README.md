@@ -11,6 +11,3 @@
 - Google Sheets · Apps Script — источник данных и автоматизация
 - Chart.js — визуализация (KPI, линии, пончики, бары)
 - GitHub Pages — хостинг
-
-## Скриншот
-![Dashboard preview](docs/screenshot.png)
