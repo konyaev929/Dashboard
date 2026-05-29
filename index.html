@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дашборд РИОС</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Google Sans','Segoe UI',Arial,sans-serif;background:#f1f3f4;padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;min-width:1340px;}
+  .status-badge-click{cursor:pointer;}
+  .status-badge-click:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,0.16);}
+  .fade-in{opacity:0;transform:translateY(12px);transition:opacity 0.45s ease,transform 0.45s ease;}
+  .fade-in.visible{opacity:1;transform:translateY(0);}
+  .dash-header{display:flex;align-items:center;justify-content:space-between;padding:0 2px;}
+  .dash-title{font-size:17px;font-weight:700;color:#202124;letter-spacing:-0.2px;}
+  .dash-right{display:flex;align-items:center;gap:12px;}
+  .dash-period{font-size:12px;color:#80868b;font-weight:500;}
+  .theme-btn{width:32px;height:32px;border-radius:50%;border:1px solid #e0e0e0;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:background 0.2s,border-color 0.2s;flex-shrink:0;}
+  .theme-btn:hover{background:#f1f3f4;}
+  .year-bar-wrap{display:flex;align-items:center;gap:10px;}
+  .year-bar-label{font-size:11px;color:#5f6368;white-space:nowrap;}
+  .year-bar-outer{flex:1;height:6px;background:#e0e0e0;border-radius:99px;overflow:hidden;}
+  .year-bar-inner{height:100%;border-radius:99px;background:linear-gradient(90deg,#1a73e8,#34a853);width:0;transition:width 1.2s cubic-bezier(0.4,0,0.2,1);}
+  .year-bar-pct{font-size:11px;font-weight:600;color:#1a73e8;white-space:nowrap;}
+  .status-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .status-badge{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;padding:10px 6px 9px;text-align:center;gap:3px;box-shadow:0 2px 8px rgba(0,0,0,0.06);transition:transform 0.2s ease,box-shadow 0.2s ease;cursor:default;}
+  .status-badge:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,0.13);}
+  .status-badge-name{font-size:10px;font-weight:600;}
+  .status-badge-num{font-size:22px;font-weight:700;line-height:1;}
+  .card{background:#fff;border-radius:12px;border:1px solid #e8e8e8;padding:14px 18px;box-shadow:0 2px 8px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.04);transition:box-shadow 0.2s ease,transform 0.2s ease;}
+  .card:hover{box-shadow:0 5px 16px rgba(0,0,0,0.10),0 2px 4px rgba(0,0,0,0.05);transform:translateY(-1px);}
+  .card-label{font-size:11px;font-weight:600;color:#9aa0a6;text-transform:uppercase;letter-spacing:0.7px;margin-bottom:10px;}
+  .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;}
+  .kpi-card{background:#fff;border-radius:12px;border:1px solid #e8e8e8;padding:16px 18px 12px;display:flex;flex-direction:column;gap:2px;transition:transform 0.2s ease,box-shadow 0.2s ease;overflow:visible;}
+  .kpi-card:hover{transform:translateY(-2px);}
+  .kpi-o{box-shadow:0 2px 10px rgba(156,39,176,0.10);border-color:rgba(156,39,176,0.10);}
+  .kpi-o:hover{box-shadow:0 5px 18px rgba(156,39,176,0.18);}
+  .kpi-a{box-shadow:0 2px 10px rgba(21,101,192,0.10);border-color:rgba(21,101,192,0.10);}
+  .kpi-a:hover{box-shadow:0 5px 18px rgba(21,101,192,0.18);}
+  .kpi-ow{box-shadow:0 2px 10px rgba(156,39,176,0.10);border-color:rgba(156,39,176,0.10);}
+  .kpi-ow:hover{box-shadow:0 5px 18px rgba(156,39,176,0.18);}
+  .kpi-aw{box-shadow:0 2px 10px rgba(21,101,192,0.10);border-color:rgba(21,101,192,0.10);}
+  .kpi-aw:hover{box-shadow:0 5px 18px rgba(21,101,192,0.18);}
+  .kpi-total{background:#fff;box-shadow:0 2px 10px rgba(57,73,171,0.12);border-color:rgba(57,73,171,0.12);}
+  .kpi-total:hover{box-shadow:0 5px 18px rgba(57,73,171,0.20);}
+  .kpi-card-label{font-size:10px;font-weight:600;color:#9aa0a6;text-transform:uppercase;letter-spacing:0.6px;}
+  .kpi-card-name{font-size:13px;font-weight:600;color:#3c4043;margin-top:1px;}
+  .kpi-card-num{font-size:38px;font-weight:700;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums;}
+  .kpi-card-sub{font-size:10px;color:#bdbdbd;margin-top:1px;}
+  .kpi-o .kpi-card-num,.kpi-ow .kpi-card-num{color:#9C27B0;}
+  .kpi-a .kpi-card-num,.kpi-aw .kpi-card-num{color:#1565C0;}
+  .kpi-total .kpi-card-num{color:#3949AB;font-size:34px;}
+  .kpi-spark{margin-top:6px;height:28px;width:100%;}
+  .kpi-delta{font-size:11px;font-weight:600;margin-top:2px;padding:2px 7px;border-radius:99px;display:inline-block;width:fit-content;}
+  .kpi-delta.up{background:#e8f5e9;color:#2e7d32;}
+  .kpi-delta.down{background:#fce4ec;color:#c62828;}
+  .kpi-delta.neutral{background:#f3f3f3;color:#9aa0a6;}
+  .row-2{display:grid;gap:12px;}
+  .row-2.col-1-2{grid-template-columns:1fr 2fr;}
+  .row-2.col-1-1{grid-template-columns:1fr 1fr;}
+  .pie-row{display:flex;gap:28px;justify-content:center;align-items:flex-start;padding-top:4px;}
+  .pie-wrap{display:flex;flex-direction:column;align-items:center;gap:5px;}
+  .pie-name{font-size:13px;font-weight:600;color:#3c4043;}
+  .pie-sub{font-size:11px;color:#9aa0a6;}
+  canvas{display:block;}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:6px;justify-content:center;}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:#5f6368;}
+  .legend-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+  .legend-line{width:18px;height:3px;border-radius:2px;flex-shrink:0;}
+  .bar-wrap{display:flex;flex-direction:column;gap:8px;height:260px;}
+  .bar-chart-container{position:relative;flex:1;min-height:0;}
+  .lines-wrap{display:flex;flex-direction:column;gap:6px;}
+  .chart-responsive-wrap{position:relative;height:200px;width:100%;}
+  .month-stats{display:flex;align-items:center;gap:18px;margin-bottom:10px;flex-wrap:wrap;}
+  .month-stat-item{font-size:11.5px;color:#9aa0a6;}
+  .month-stat-item strong{color:#3c4043;}
+  .heat-section{display:flex;flex-direction:column;gap:10px;}
+  .heat-person{display:flex;flex-direction:column;gap:5px;}
+  .heat-label{font-size:11px;font-weight:600;color:#5f6368;}
+  .heat-grid{display:grid;grid-template-columns:repeat(53,1fr);gap:2px;}
+  .heat-cell{aspect-ratio:1;border-radius:2px;min-width:0;transition:transform 0.12s ease,filter 0.12s ease;}
+  .heat-cell:hover{transform:scale(1.6);z-index:10;filter:brightness(1.1);}
+  .heat-tooltip{position:fixed;pointer-events:none;background:#333;color:#fff;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:500;white-space:nowrap;z-index:9999;opacity:0;transition:opacity 0.15s;box-shadow:0 4px 12px rgba(0,0,0,0.25);}
+  .heat-tooltip.show{opacity:1;}
+  .heat-tooltip strong{font-size:13px;}
+  .heat-legend-row{display:flex;align-items:center;gap:6px;margin-top:4px;}
+  .heat-legend-lbl{font-size:10px;color:#9aa0a6;}
+  .heat-legend-cells{display:flex;gap:3px;}
+  .heat-legend-cell{width:12px;height:12px;border-radius:2px;}
+  .staff-header{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;}
+  .staff-year{font-size:11px;color:#bdbdbd;}
+  .staff-table{width:100%;border-collapse:collapse;}
+  .staff-table tr{border-bottom:1px solid #f1f3f4;}
+  .staff-table tr:last-child td{border-bottom:none;}
+  .staff-td{width:25%;padding:0 14px 0 0;}
+  .staff-td:last-child{padding-right:0;}
+  .staff-cell-inner{display:flex;align-items:center;gap:6px;padding:4px 0;}
+  .staff-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .staff-name{font-size:11.5px;color:#3c4043;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .staff-count{font-size:11.5px;font-weight:600;color:#1a73e8;flex-shrink:0;}
+  .staff-overdue{font-size:9px;font-weight:700;color:#753800;background:#ffc8aa;padding:1px 5px;border-radius:99px;flex-shrink:0;line-height:1.3;}
+  .staff-empty{font-size:12px;color:#bdbdbd;font-style:italic;}
+  .health-row{display:flex;align-items:center;justify-content:center;gap:32px;padding:14px 0 6px;}
+  .heart-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;position:relative;}
+  .heart-svg{width:72px;height:66px;transition:transform 0.25s ease;}
+  .heart-wrap:hover .heart-svg{transform:scale(1.12);}
+  .heart-count{position:absolute;top:17px;left:0;width:100%;text-align:center;font-size:22px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.3);pointer-events:none;line-height:1;}
+  .heart-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;}
+  .heart-sub{font-size:10px;color:#9aa0a6;margin-top:-2px;}
+  @keyframes heartbeat-red{0%,100%{transform:scale(1);}15%{transform:scale(1.18);}30%{transform:scale(1);}45%{transform:scale(1.12);}60%{transform:scale(1);}}
+  @keyframes heartbeat-yellow{0%,100%{transform:scale(1);}50%{transform:scale(1.12);}}
+  .heart-pulse-red .heart-svg{animation:heartbeat-red 1.8s ease-in-out infinite;}
+  .heart-pulse-yellow .heart-svg{animation:heartbeat-yellow 2.2s ease-in-out infinite;}
+  .heart-divider{display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 4px;}
+  .heart-divider-line{width:1px;height:24px;background:linear-gradient(to bottom,transparent,#e0e0e0,transparent);}
+  .heart-divider-pct{font-size:20px;font-weight:800;color:#2e7d32;line-height:1;}
+  .heart-divider-label{font-size:8px;font-weight:600;color:#9aa0a6;text-transform:uppercase;letter-spacing:0.5px;}
+  .kpi-clickable{cursor:pointer;position:relative;}
+  .modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.3);z-index:100;align-items:center;justify-content:center;}
+  .modal-overlay.open{display:flex;}
+  .modal-box{background:#fff;border-radius:14px;padding:18px 22px;box-shadow:0 12px 40px rgba(0,0,0,0.2);max-width:420px;width:90%;max-height:400px;overflow-y:auto;animation:modalIn 0.25s ease;}
+  @keyframes modalIn{from{opacity:0;transform:scale(0.92);}to{opacity:1;transform:scale(1);}}
+  .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+  .modal-title{font-size:13px;font-weight:700;color:#3c4043;}
+  .modal-close{cursor:pointer;font-size:20px;color:#9aa0a6;background:none;border:none;padding:0 4px;line-height:1;}
+  .modal-close:hover{color:#e53935;}
+  .modal-item{font-size:12px;color:#3c4043;padding:6px 0;border-bottom:1px solid #f1f3f4;display:flex;align-items:center;gap:8px;}
+  .modal-item:last-child{border-bottom:none;}
+  .modal-empty{font-size:12px;color:#bdbdbd;font-style:italic;}
+  .modal-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .modal-item-text{flex:1;min-width:0;word-break:break-word;}
+  .modal-item-badge{display:inline-block;font-size:9px;font-weight:700;padding:1px 6px;border-radius:99px;flex-shrink:0;line-height:1.3;}
+</style>
+</head>
+<body>
+
+<div class="heat-tooltip" id="heatTip"></div>
+
+<div class="dash-header fade-in">
+  <div class="dash-title">Дашборд РИОС</div>
+  <div class="dash-right">
+    <div class="dash-period">Неделя 26.05–02.06 &nbsp;·&nbsp; 2026 год</div>
+    <button class="theme-btn" id="expandBtn" title="Открыть на весь экран">⛶</button>
+  </div>
+</div>
+
+<div class="card fade-in" style="padding:10px 18px;">
+  <div class="year-bar-wrap">
+    <div class="year-bar-label">2026 год · неделя 22 из 52</div>
+    <div class="year-bar-outer"><div class="year-bar-inner" id="yearBar" data-target="41"></div></div>
+    <div class="year-bar-pct">41%</div>
+  </div>
+</div>
+
+<div class="kpi-row">
+  <div class="kpi-card kpi-o fade-in">
+    <div class="kpi-card-label">Задач за год</div>
+    <div class="kpi-card-name">Оксана</div>
+    <div class="kpi-card-num" data-target="110">0</div>
+    <div class="kpi-card-sub">интеллектуальных</div>
+    <canvas class="kpi-spark" id="sparkOYear"></canvas>
+  </div>
+  <div class="kpi-card kpi-a fade-in">
+    <div class="kpi-card-label">Задач за год</div>
+    <div class="kpi-card-name">Алексей</div>
+    <div class="kpi-card-num" data-target="169">0</div>
+    <div class="kpi-card-sub">интеллектуальных</div>
+    <canvas class="kpi-spark" id="sparkAYear"></canvas>
+  </div>
+  <div class="kpi-card kpi-total fade-in">
+    <div class="kpi-card-label">Всего за год</div>
+    <div class="kpi-card-name">Вместе</div>
+    <div class="kpi-card-num" data-target="279">0</div>
+    <div class="kpi-card-sub">на двоих</div>
+    <canvas class="kpi-spark" id="sparkTotal"></canvas>
+  </div>
+  <div class="kpi-card kpi-ow fade-in kpi-clickable" onclick="openTaskModal('oksana')">
+    <div class="kpi-card-label">Неделя 26.05–02.06</div>
+    <div class="kpi-card-name">Оксана</div>
+    <div class="kpi-card-num" data-target="8">0</div>
+    <div class="kpi-card-sub">интеллектуальных</div>
+    <span class="kpi-delta up">▲ +3 к пр. неделе</span>
+    <canvas class="kpi-spark" id="sparkOWeek"></canvas>
+  </div>
+  <div class="kpi-card kpi-aw fade-in kpi-clickable" onclick="openTaskModal('alexey')">
+    <div class="kpi-card-label">Неделя 26.05–02.06</div>
+    <div class="kpi-card-name">Алексей</div>
+    <div class="kpi-card-num" data-target="5">0</div>
+    <div class="kpi-card-sub">интеллектуальных</div>
+    <span class="kpi-delta up">▲ +1 к пр. неделе</span>
+    <canvas class="kpi-spark" id="sparkAWeek"></canvas>
+  </div>
+</div>
+
+<div class="kpi-row">
+  <div class="kpi-card fade-in kpi-clickable" style="box-shadow:0 2px 10px rgba(67,160,71,0.10);border-color:rgba(67,160,71,0.10);" onclick="openTaskModal('artem')">
+    <div class="kpi-card-label">Неделя 26.05–02.06</div>
+    <div class="kpi-card-name">Артём</div>
+    <div class="kpi-card-num" style="color:#43A047;" data-target="0">0</div>
+    <div class="kpi-card-sub">архивация документов</div>
+    <span class="kpi-delta down">▼ -10 к пр. неделе</span>
+    <canvas class="kpi-spark" id="sparkArtem"></canvas>
+  </div>
+
+  <div class="card fade-in" style="grid-column:span 2;">
+    <div class="card-label">Здоровье сроков · задачи в работе</div>
+    <div class="health-row">
+      <div class="heart-wrap heart-pulse-red" onclick="openHealthModal('overdue')">
+        <svg class="heart-svg" viewBox="0 0 72 66" xmlns="http://www.w3.org/2000/svg">
+          <defs><linearGradient id="hgRed" x1="36" y1="0" x2="36" y2="66" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ff5252"/><stop offset="100%" stop-color="#c62828"/>
+          </linearGradient></defs>
+          <path d="M36 58 C36 58 6 40 6 22 C6 12 13 4 22 4 C28 4 33 8 36 12 C39 8 44 4 50 4 C59 4 66 12 66 22 C66 40 36 58 36 58Z" fill="url(#hgRed)"/>
+        </svg>
+        <div class="heart-count" data-target="1">0</div>
+        <div class="heart-label" style="color:#c62828;">Просрочено</div>
+        <div class="heart-sub">нажмите для деталей</div>
+      </div>
+      <div class="heart-divider">
+        <div class="heart-divider-line"></div>
+        <div class="heart-divider-pct">55%</div>
+        <div class="heart-divider-label">в срок</div>
+        <div class="heart-divider-line"></div>
+      </div>
+      <div class="heart-wrap heart-pulse-yellow" onclick="openHealthModal('soon')">
+        <svg class="heart-svg" viewBox="0 0 72 66" xmlns="http://www.w3.org/2000/svg">
+          <defs><linearGradient id="hgYel" x1="36" y1="0" x2="36" y2="66" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ffca28"/><stop offset="100%" stop-color="#e65100"/>
+          </linearGradient></defs>
+          <path d="M36 58 C36 58 6 40 6 22 C6 12 13 4 22 4 C28 4 33 8 36 12 C39 8 44 4 50 4 C59 4 66 12 66 22 C66 40 36 58 36 58Z" fill="url(#hgYel)"/>
+        </svg>
+        <div class="heart-count" data-target="1">0</div>
+        <div class="heart-label" style="color:#e65100;">Горит</div>
+        <div class="heart-sub">нажмите для деталей</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card fade-in" style="grid-column:span 2;display:flex;flex-direction:column;">
+    <div class="card-label">Статус задач · вся таблица · всего 634</div>
+    <div style="flex:1;display:flex;align-items:center;">
+      <div class="status-grid" style="width:100%;">
+        <div class="status-badge status-badge-click" style="background:#ffc8aa;color:#753800" onclick="openStatusModal('В работе')">
+          <span class="status-badge-name">В работе</span>
+          <strong class="status-badge-num" data-target="16">0</strong>
+        </div>
+        <div class="status-badge status-badge-click" style="background:#ffe5a0;color:#473821" onclick="openStatusModal('Ждем ОС')">
+          <span class="status-badge-name">Ждем ОС</span>
+          <strong class="status-badge-num" data-target="34">0</strong>
+        </div>
+        <div class="status-badge status-badge-click" style="background:#e6cff2;color:#5b1f8c" onclick="openStatusModal('Подписание')">
+          <span class="status-badge-name">Подписание</span>
+          <strong class="status-badge-num" data-target="15">0</strong>
+        </div>
+        <div class="status-badge status-badge-click" style="background:#c6dbe1;color:#215a6c" onclick="openStatusModal('Архивация')">
+          <span class="status-badge-name">Архивация</span>
+          <strong class="status-badge-num" data-target="9">0</strong>
+        </div>
+        <div class="status-badge status-badge-click" style="background:#e6e6e6;color:#444444" onclick="openStatusModal('На стопе')">
+          <span class="status-badge-name">На стопе</span>
+          <strong class="status-badge-num" data-target="6">0</strong>
+        </div>
+        <div class="status-badge status-badge-click" style="background:#d4edbc;color:#11734b" onclick="openStatusModal('Завершена')">
+          <span class="status-badge-name">Завершена</span>
+          <strong class="status-badge-num" data-target="554">0</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row-2 col-1-2">
+  <div class="card fade-in">
+    <div class="card-label">Распределение · неделя 26.05–02.06</div>
+    <div class="pie-row">
+      <div class="pie-wrap">
+        <div class="pie-name">Оксана</div>
+        <div class="pie-sub">Всего: 9</div>
+        <canvas id="chartOksana" width="150" height="150"></canvas>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#E91E8C"></div>RPA (2)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#9C27B0"></div>Bitrix (6)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#CE93D8"></div>Тех. (1)</div>
+        </div>
+      </div>
+      <div class="pie-wrap">
+        <div class="pie-name">Алексей</div>
+        <div class="pie-sub">Всего: 5</div>
+        <canvas id="chartAlexey" width="150" height="150"></canvas>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#1565C0"></div>RPA (1)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#29B6F6"></div>Bitrix (4)</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#80DEEA"></div>Тех. (0)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card fade-in">
+    <div class="card-label">Интеллектуальные задачи · последние 4 недели</div>
+    <div class="bar-wrap">
+      <div class="bar-chart-container"><canvas id="chartWeeks"></canvas></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#9C27B0"></div>Оксана</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1565C0"></div>Алексей</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row-2 col-1-1">
+  <div class="card fade-in">
+    <div class="card-label">По месяцам · 2026</div>
+    <div class="month-stats">
+      <span class="month-stat-item">Пик Оксана: <strong style="color:#9C27B0">Мар (45)</strong></span>
+      <span class="month-stat-item">Пик Алексей: <strong style="color:#1565C0">Фев (46)</strong></span>
+      <span class="month-stat-item">Итого за год: <strong>279</strong></span>
+    </div>
+    <div class="lines-wrap">
+      <div class="chart-responsive-wrap"><canvas id="chartLine"></canvas></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-line" style="background:#9C27B0"></div>Оксана</div>
+        <div class="legend-item"><div class="legend-line" style="background:#1565C0"></div>Алексей</div>
+      </div>
+    </div>
+  </div>
+  <div class="card fade-in">
+    <div class="card-label">По месяцам · 2025</div>
+    <div class="month-stats">
+      <span class="month-stat-item">Пик Оксана: <strong style="color:#9C27B0">Окт (54)</strong></span>
+      <span class="month-stat-item">Пик Алексей: <strong style="color:#1565C0">Дек (142)</strong></span>
+      <span class="month-stat-item">Итого за год: <strong>875</strong></span>
+    </div>
+    <div class="lines-wrap">
+      <div class="chart-responsive-wrap"><canvas id="chartLinePrev"></canvas></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-line" style="background:#9C27B0"></div>Оксана</div>
+        <div class="legend-item"><div class="legend-line" style="background:#1565C0"></div>Алексей</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card fade-in">
+  <div class="card-label">Тепловая карта активности · 2026</div>
+  <div class="heat-section">
+    <div class="heat-person">
+      <div class="heat-label">Оксана</div>
+      <div class="heat-grid" id="heatOksana"></div>
+    </div>
+    <div class="heat-person">
+      <div class="heat-label">Алексей</div>
+      <div class="heat-grid" id="heatAlexey"></div>
+    </div>
+    <div class="heat-legend-row">
+      <span class="heat-legend-lbl">Меньше</span>
+      <div class="heat-legend-cells">
+        <div class="heat-legend-cell" style="background:#eee;"></div>
+        <div class="heat-legend-cell" style="background:#c8e6c9;"></div>
+        <div class="heat-legend-cell" style="background:#81c784;"></div>
+        <div class="heat-legend-cell" style="background:#43a047;"></div>
+        <div class="heat-legend-cell" style="background:#1b5e20;"></div>
+      </div>
+      <span class="heat-legend-lbl">Больше</span>
+    </div>
+  </div>
+</div>
+
+<div class="card fade-in">
+  <div class="staff-header">
+    <div class="card-label" style="margin:0">Внутренние заказчики</div>
+    <span class="staff-year">2026 год</span>
+  </div>
+  <table class="staff-table">
+    <tbody>
+      <tr>
+        <td class="staff-td"><div class="staff-cell-inner"><span class="staff-dot" style="background:#E91E8C;"></span><span class="staff-name">Сидоров</span><span class="staff-count">48</span></div></td>
+        <td class="staff-td"><div class="staff-cell-inner"><span class="staff-dot" style="background:#43A047;"></span><span class="staff-name">Иванова</span><span class="staff-count">32</span></div></td>
+        <td class="staff-td"><div class="staff-cell-inner"><span class="staff-dot" style="background:#00ACC1;"></span><span class="staff-name">Петров</span><span class="staff-count">18</span></div></td>
+        <td class="staff-td"></td>
+      </tr>
+      <tr>
+        <td class="staff-td"><div class="staff-cell-inner"><span class="staff-dot" style="background:#1565C0;"></span><span class="staff-name">Белов</span><span class="staff-overdue">2</span><span class="staff-count">39</span></div></td>
+        <td class="staff-td"><div class="staff-cell-inner"><span class="staff-dot" style="background:#FB8C00;"></span><span class="staff-name">Новиков</span><span class="staff-count">27</span></div></td>
+        <td class="staff-td"></td>
+        <td class="staff-td"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="taskModal" onclick="closeTaskModal(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle"></div>
+      <button class="modal-close" onclick="closeTaskModal()">×</button>
+    </div>
+    <div id="modalList"></div>
+  </div>
+</div>
+
+<script>
+// ── Expand button ─────────────────────────────────────────────
+document.getElementById('expandBtn').addEventListener('click', function() {
+  var blob = new Blob(['<!DOCTYPE html><html>' + document.documentElement.innerHTML + '<\/html>'], {type:'text/html'});
+  window.open(URL.createObjectURL(blob), '_blank');
+});
+
+// ── Animations ────────────────────────────────────────────────
+function animateCount(el, target, duration, delay) {
+  setTimeout(function() {
+    var start = performance.now();
+    function step(now) {
+      var p = Math.min((now - start) / duration, 1);
+      var ease = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(ease * target).toLocaleString('ru-RU');
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = target.toLocaleString('ru-RU');
+    }
+    requestAnimationFrame(step);
+  }, delay);
+}
+
+document.querySelectorAll('.fade-in').forEach(function(el, i) {
+  setTimeout(function() { el.classList.add('visible'); }, 60 + i * 55);
+});
+
+setTimeout(function() {
+  document.querySelectorAll('[data-target]').forEach(function(el, i) {
+    animateCount(el, parseInt(el.dataset.target, 10), 900, i * 40);
+  });
+  var bar = document.getElementById('yearBar');
+  bar.style.width = '41%';
+}, 300);
+
+// ── Plurals ───────────────────────────────────────────────────
+function pluralAction(n) {
+  var m100 = n % 100, m10 = n % 10;
+  if (m100 >= 11 && m100 <= 19) return n + ' действий';
+  if (m10 === 1) return n + ' действие';
+  if (m10 >= 2 && m10 <= 4) return n + ' действия';
+  return n + ' действий';
+}
+function pluralTask(n) {
+  var m100 = n % 100, m10 = n % 10;
+  if (m100 >= 11 && m100 <= 19) return n + ' задач';
+  if (m10 === 1) return n + ' задача';
+  if (m10 >= 2 && m10 <= 4) return n + ' задачи';
+  return n + ' задач';
+}
+function pluralDay(n) {
+  var a = Math.abs(n), m100 = a % 100, m10 = a % 10;
+  if (m100 >= 11 && m100 <= 19) return a + ' дней';
+  if (m10 === 1) return a + ' день';
+  if (m10 >= 2 && m10 <= 4) return a + ' дня';
+  return a + ' дней';
+}
+
+// ── Data ──────────────────────────────────────────────────────
+var __burningTasks = [
+  {"name":"Наименование задачи","link":"https://bitrix.icover.ru/company/personal/user/948/tasks/task/view/47010/","deadline":"28.05","diff":-1,"level":"overdue","exec":"морозова"},
+  {"name":"Наименование задачи","link":"https://bitrix.icover.ru/company/personal/user/849/tasks/task/view/84017/","deadline":"29.05","diff":0,"level":"soon","exec":"морозова"}
+];
+
+var __tasksByStatus = {
+  "В работе": Array(16).fill("Наименование задачи"),
+  "Ждем ОС":  Array(34).fill("Наименование задачи"),
+  "Подписание": Array(15).fill("Наименование задачи"),
+  "Архивация": Array(9).fill("Наименование задачи"),
+  "На стопе": Array(6).fill("Наименование задачи"),
+  "Завершена": Array(554).fill("Наименование задачи")
+};
+
+var __statusColors = {
+  "В работе":   {bg:"#ffc8aa",cl:"#753800"},
+  "Ждем ОС":    {bg:"#ffe5a0",cl:"#473821"},
+  "Подписание": {bg:"#e6cff2",cl:"#5b1f8c"},
+  "Архивация":  {bg:"#c6dbe1",cl:"#215a6c"},
+  "На стопе":   {bg:"#e6e6e6",cl:"#444444"},
+  "Завершена":  {bg:"#d4edbc",cl:"#11734b"}
+};
+
+var weekTasksData = {
+  oksana: { title: 'Задачи Оксаны за неделю', tasks: ["Наименование задачи"] },
+  alexey: { title: 'Задачи Алексея за неделю', tasks: ["Наименование задачи"] },
+  artem:  { title: 'Задачи Артёма за неделю',  tasks: [] }
+};
+
+var heatLabels = ["01.01-07.01","08.01-14.01","15.01-21.01","22.01-28.01","29.01-04.02","05.02-11.02","12.02-18.02","19.02-25.02","26.02-04.03","05.03-11.03","12.03-18.03","19.03-25.03","26.03-01.04","02.04-08.04","09.04-15.04","16.04-22.04","23.04-29.04","30.04-06.05","07.05-13.05","14.05-20.05","21.05-27.05","28.05-03.06","04.06-10.06","11.06-17.06","18.06-24.06","25.06-01.07","02.07-08.07","09.07-15.07","16.07-22.07","23.07-29.07","30.07-05.08","06.08-12.08","13.08-19.08","20.08-26.08","27.08-02.09","03.09-09.09","10.09-16.09","17.09-23.09","24.09-30.09","01.10-07.10","08.10-14.10","15.10-21.10","22.10-28.10","29.10-04.11","05.11-11.11","12.11-18.11","19.11-25.11","26.11-02.12","03.12-09.12","10.12-16.12","17.12-23.12","24.12-30.12","31.12-06.01"];
+
+var __heatTasksO = [{},{},{"Задача":4},{"Задача":10},{"Задача":3},{"Задача":5},{"Задача":3},{"Задача":2},{"Задача":18},{"Задача":11},{"Задача":11},{"Задача":8},{"Задача":7},{"Задача":2},{"Задача":7},{"Задача":11},{"Задача":4},{"Задача":9},{},{"Задача":1},{"Задача":9},{"Задача":5},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}];
+var __heatTasksA = [{},{"Задача":8},{"Задача":39},{"Задача":14},{"Задача":25},{"Задача":17},{"Задача":13},{"Задача":13},{"Задача":4},{"Задача":3},{"Задача":5},{"Задача":2},{"Задача":12},{"Задача":8},{"Задача":4},{"Задача":7},{"Задача":11},{"Задача":9},{"Задача":6},{"Задача":6},{"Задача":3},{"Задача":5},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}];
+
+// ── Sparklines ────────────────────────────────────────────────
+var makeSparkline = function(id, data, color) {
+  var canvas = document.getElementById(id);
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var W = canvas.offsetWidth || 160, H = 28;
+  canvas.width = W; canvas.height = H;
+  var max = Math.max.apply(null, data.concat([1]));
+  var pts = data.map(function(v, i) { return {x: (i/(data.length-1))*W, y: H-2-(v/max)*(H-6)}; });
+  var grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, color+'40'); grad.addColorStop(1, color+'05');
+  ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+  for (var i=1;i<pts.length;i++){var cx=(pts[i-1].x+pts[i].x)/2;ctx.bezierCurveTo(cx,pts[i-1].y,cx,pts[i].y,pts[i].x,pts[i].y);}
+  ctx.lineTo(pts[pts.length-1].x,H); ctx.lineTo(pts[0].x,H); ctx.closePath();
+  ctx.fillStyle=grad; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
+  for(var j=1;j<pts.length;j++){var cx2=(pts[j-1].x+pts[j].x)/2;ctx.bezierCurveTo(cx2,pts[j-1].y,cx2,pts[j].y,pts[j].x,pts[j].y);}
+  ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
+  var last=pts[pts.length-1];
+  ctx.beginPath(); ctx.arc(last.x,last.y,2.5,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
+};
+
+var sparkO = [4,4,7,3,6,1,5,8];
+var sparkA = [12,4,9,8,7,10,4,5];
+var sparkTotalData = sparkO.map(function(v,i){return v+sparkA[i];});
+var sparkT = [0,0,0,0,0,0,10,0];
+
+setTimeout(function() {
+  makeSparkline('sparkOYear', sparkO, '#9C27B0');
+  makeSparkline('sparkAYear', sparkA, '#1565C0');
+  makeSparkline('sparkTotal', sparkTotalData, '#3949AB');
+  makeSparkline('sparkOWeek', sparkO.slice(-4), '#9C27B0');
+  makeSparkline('sparkAWeek', sparkA.slice(-4), '#1565C0');
+  makeSparkline('sparkArtem', sparkT.slice(-4), '#43A047');
+}, 400);
+
+// ── Charts ────────────────────────────────────────────────────
+var makePie = function(id, labels, values, colors) {
+  var tot = values.reduce(function(a,b){return a+b;},0);
+  new Chart(document.getElementById(id), {
+    type:'doughnut',
+    data:{labels:labels,datasets:[{data:values,backgroundColor:colors,borderWidth:0,hoverOffset:6}]},
+    options:{responsive:false,cutout:'60%',animation:{duration:700,easing:'easeOutQuart'},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){
+        var p=tot>0?Math.round(ctx.parsed/tot*100):0;
+        return '  '+ctx.label+': '+ctx.parsed+' ('+p+'%)';
+      }}}}}
+  });
+};
+
+var makeLine = function(id, labels, oksana, alexey) {
+  new Chart(document.getElementById(id), {
+    type:'line',
+    data:{labels:labels,datasets:[
+      {label:'Оксана',data:oksana,borderColor:'#9C27B0',backgroundColor:'rgba(156,39,176,0.07)',pointBackgroundColor:'#9C27B0',pointRadius:3,pointHoverRadius:5,borderWidth:2,fill:true,tension:0.35},
+      {label:'Алексей',data:alexey,borderColor:'#1565C0',backgroundColor:'rgba(21,101,192,0.07)',pointBackgroundColor:'#1565C0',pointRadius:3,pointHoverRadius:5,borderWidth:2,fill:true,tension:0.35}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      animation:{duration:800,delay:function(ctx){return ctx.dataIndex*30;}},
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},
+      scales:{x:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10},color:'#9aa0a6'}},
+        y:{beginAtZero:true,grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10},color:'#9aa0a6',stepSize:1}}}}
+  });
+};
+
+var makeBar = function(id, labels, oksana, alexey) {
+  new Chart(document.getElementById(id), {
+    type:'bar',
+    data:{labels:labels,datasets:[
+      {label:'Оксана',data:oksana,backgroundColor:'#9C27B0',borderWidth:0,borderRadius:5,borderSkipped:false,barPercentage:0.5},
+      {label:'Алексей',data:alexey,backgroundColor:'#1565C0',borderWidth:0,borderRadius:5,borderSkipped:false,barPercentage:0.5}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      animation:{duration:700,delay:function(ctx){return ctx.dataIndex*80;}},
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:10},color:'#9aa0a6'}},
+        y:{beginAtZero:true,grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10},color:'#9aa0a6',stepSize:1}}}}
+  });
+};
+
+makePie('chartOksana',['RPA','Bitrix','Технические'],[2,6,1],['#E91E8C','#9C27B0','#CE93D8']);
+makePie('chartAlexey',['RPA','Bitrix','Технические'],[1,4,0],['#1565C0','#29B6F6','#80DEEA']);
+makeBar('chartWeeks',["05.05-11.05","12.05-18.05","19.05-25.05","26.05-01.06"],[6,1,5,8],[7,10,4,5]);
+makeLine('chartLine',["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"],[14,11,45,18,22,0,0,0,0,0,0,0],[42,46,18,36,27,0,0,0,0,0,0,0]);
+makeLine('chartLinePrev',["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"],[0,0,0,0,24,36,38,47,37,54,31,20],[0,0,1,32,47,63,44,106,82,71,142,0]);
+
+// ── Heatmap ───────────────────────────────────────────────────
+var tip = document.getElementById('heatTip');
+
+var makeHeat = function(containerId, vals, isOksana) {
+  var container = document.getElementById(containerId);
+  container.innerHTML = '';
+  var max = Math.max.apply(null, vals.concat([1]));
+  var CO = ['#eeeeee','#c8e6c9','#81c784','#43a047','#1b5e20'];
+  var CA = ['#eeeeee','#bbdefb','#64b5f6','#1976d2','#0d47a1'];
+  var colors = isOksana ? CO : CA;
+  var tasksArr = isOksana ? __heatTasksO : __heatTasksA;
+  var personName = isOksana ? 'Оксана' : 'Алексей';
+  vals.forEach(function(val, i) {
+    var cell = document.createElement('div');
+    cell.className = 'heat-cell';
+    var level = val === 0 ? 0 : Math.min(4, Math.ceil((val/max)*4));
+    cell.style.background = colors[level];
+    if (val > 0) cell.style.cursor = 'pointer';
+    cell.addEventListener('mouseenter', function() {
+      var taskCount = Object.keys(tasksArr[i]||{}).length;
+      tip.innerHTML = '<strong>'+pluralAction(val)+'</strong> · '+pluralTask(taskCount)+' · '+(heatLabels[i]||('нед. '+(i+1)));
+      if (val > 0) tip.innerHTML += '<br><span style="font-size:9px;opacity:0.7;">нажмите для деталей</span>';
+      tip.classList.add('show');
+    });
+    cell.addEventListener('mousemove', function(e){tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY-36)+'px';});
+    cell.addEventListener('mouseleave', function(){tip.classList.remove('show');});
+    cell.addEventListener('click', function(){
+      if (val===0) return;
+      tip.classList.remove('show');
+      openHeatModal(personName, heatLabels[i]||('нед.'+(i+1)), tasksArr[i]||{}, val);
+    });
+    container.appendChild(cell);
+  });
+};
+
+makeHeat('heatOksana',[0,0,4,10,3,5,3,2,18,11,11,8,7,2,7,11,4,9,0,1,9,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],true);
+makeHeat('heatAlexey',[0,8,39,14,25,17,13,13,4,3,5,2,12,8,4,7,11,9,6,6,3,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],false);
+
+// ── Modals ────────────────────────────────────────────────────
+function openHeatModal(person, weekLabel, tasksObj, totalCount) {
+  var entries = Object.keys(tasksObj).map(function(name){return{name:name,count:tasksObj[name]};});
+  entries.sort(function(a,b){return b.count-a.count;});
+  document.getElementById('modalTitle').textContent = person+' · '+weekLabel+' · '+pluralAction(totalCount)+' · '+pluralTask(entries.length);
+  var list = document.getElementById('modalList');
+  list.innerHTML='';
+  var dotColor = person==='Оксана'?'#9C27B0':'#1565C0';
+  if(entries.length===0){list.innerHTML='<div class="modal-empty">Детали задач недоступны</div>';}
+  else{entries.forEach(function(e,idx){
+    var item=document.createElement('div');item.className='modal-item';
+    var badge=e.count>1?'<span class="modal-item-badge" style="background:'+dotColor+'22;color:'+dotColor+';">'+pluralAction(e.count)+'</span>':'';
+    item.innerHTML='<span class="modal-dot" style="background:'+dotColor+'"></span><span style="color:#9aa0a6;font-size:10px;">'+(idx+1)+'.</span><span class="modal-item-text">'+e.name+'</span>'+badge;
+    list.appendChild(item);
+  });}
+  document.getElementById('taskModal').classList.add('open');
+}
+
+var modalColors = {oksana:'#9C27B0',alexey:'#1565C0',artem:'#43A047'};
+
+function openTaskModal(key) {
+  var data = weekTasksData[key]; if(!data) return;
+  document.getElementById('modalTitle').textContent = data.title;
+  var list=document.getElementById('modalList'); list.innerHTML='';
+  var dotColor=modalColors[key]||'#9aa0a6';
+  if(data.tasks.length===0){list.innerHTML='<div class="modal-empty">Нет задач</div>';}
+  else{data.tasks.forEach(function(t,idx){
+    var item=document.createElement('div');item.className='modal-item';
+    item.innerHTML='<span class="modal-dot" style="background:'+dotColor+'"></span><span style="color:#9aa0a6;font-size:10px;">'+(idx+1)+'.</span><span class="modal-item-text">'+t+'</span>';
+    list.appendChild(item);
+  });}
+  document.getElementById('taskModal').classList.add('open');
+}
+
+function openHealthModal(level) {
+  var tasks=__burningTasks.filter(function(t){return t.level===level;});
+  var emoji=level==='overdue'?'❤️‍🔥':'🧡';
+  document.getElementById('modalTitle').textContent=emoji+' '+(level==='overdue'?'Просроченные':'Горящие')+' · '+pluralTask(tasks.length);
+  var list=document.getElementById('modalList'); list.innerHTML='';
+  var dotColor=level==='overdue'?'#e53935':'#e65100';
+  if(tasks.length===0){list.innerHTML='<div class="modal-empty">Нет задач — всё в порядке 👍</div>';}
+  else{tasks.forEach(function(t,idx){
+    var item=document.createElement('div');item.className='modal-item';
+    var diffText,badgeBg,badgeColor;
+    if(t.level==='overdue'){diffText=pluralDay(t.diff)+' просрочки';badgeBg='#ffcdd2';badgeColor='#b71c1c';}
+    else{diffText=t.diff===0?'сегодня!':'1 день';badgeBg='#fff3e0';badgeColor='#e65100';}
+    var linkHtml=t.link?'<a href="'+t.link+'" target="_blank" rel="noopener" style="font-size:10px;color:#1a73e8;text-decoration:none;opacity:0.7;">↗</a>':'';
+    var execBadge=t.exec?'<span style="font-size:9px;color:#9aa0a6;margin-left:4px;">('+t.exec+')</span>':'';
+    item.innerHTML='<span class="modal-dot" style="background:'+dotColor+'"></span><span style="color:#9aa0a6;font-size:10px;">'+(idx+1)+'.</span><span class="modal-item-text">'+t.name+linkHtml+execBadge+'</span><span class="modal-item-badge" style="background:'+badgeBg+';color:'+badgeColor+';">'+diffText+'</span>';
+    list.appendChild(item);
+  });}
+  document.getElementById('taskModal').classList.add('open');
+}
+
+function openStatusModal(status) {
+  var tasks=__tasksByStatus[status]||[];
+  var colors=__statusColors[status]||{bg:'#eee',cl:'#333'};
+  document.getElementById('modalTitle').textContent=status+' · '+pluralTask(tasks.length);
+  var list=document.getElementById('modalList'); list.innerHTML='';
+  if(tasks.length===0){list.innerHTML='<div class="modal-empty">Нет задач</div>';}
+  else{tasks.forEach(function(t,idx){
+    var item=document.createElement('div');item.className='modal-item';
+    item.innerHTML='<span class="modal-dot" style="background:'+colors.cl+'"></span><span style="color:#9aa0a6;font-size:10px;">'+(idx+1)+'.</span><span class="modal-item-text">'+t+'</span>';
+    list.appendChild(item);
+  });}
+  document.getElementById('taskModal').classList.add('open');
+}
+
+function closeTaskModal(event) {
+  if(!event||event.target===document.getElementById('taskModal')){
+    document.getElementById('taskModal').classList.remove('open');
+  }
+}
+
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeTaskModal(); });
+</script>
+</body>
+</html>
